@@ -1,7 +1,12 @@
-# Developability profiling of phage- vs viral-selected VHHs
+# Developability profiling of phage-, phage-on-cell- and viral-selected VHHs
 
 Two structure-based developability analyses on predicted VHH models, comparing
-antibodies enriched by phage vs lentiviral (viral) selection:
+antibodies from three selections (ID prefix in parentheses):
+
+- phage display on beads (`Ab_phage_#`)
+- phage display on cells (`Ab_phageONcell_#`)
+- lentiviral (viral) display on cells (`Ab_viral_#`)
+
 
 1. **TAP-style surface patches** — PSH (hydrophobicity), PPC / PNC (positive / negative charge),
    following the Therapeutic Antibody Profiler (Raybould et al., PNAS 2019).
@@ -10,7 +15,7 @@ antibodies enriched by phage vs lentiviral (viral) selection:
 
 ## Inputs (provide locally; not committed)
 
-- `data/VHH_to_analyze.csv` — 2,000 VHHs (1,000 viral + 1,000 phage): columns `ID`, `seq`. *(included)*
+- `data/VHH_to_analyze.csv` — 3,000 VHHs (1,000 per selection: phage, phageONcell, viral): columns `ID`, `seq`. *(included)*
 - `data/VHH_model_str/` — one sub-folder per ID with a predicted `*.pdb` + FreeSASA `*.rsa`. → PSH/PPC/PNC
 - `data/VHH_AD3/` — one sub-folder per ID with the A3D `*.csv` + A3D `*input.pdb`. → aggregation
   (see the README inside each folder for the exact expected contents).
@@ -43,8 +48,14 @@ so you can run on a subset without editing anything.
 - `analysis.csv` — master PSH/PPC/PNC table (WW / EM / Kyte-Doolittle PSH).
 - `Aggregation3D_analysis.csv` — total / mean / CDR1-3 / vicinity A3D scores.
 - `*_histogram_bins.csv` — GraphPad Prism bin tables (one per metric, common breaks).
-- `hist_<metric>.pdf` + `aggregation_histograms_all.pdf` — annotated phage-vs-viral histograms.
-- `*_stats*.csv` — KS, Wilcoxon, Welch t, Cohen's d per metric.
+- `hist_<metric>.pdf` + `aggregation_histograms_all.pdf` — annotated 3-group histograms.
+- `*_stats*.csv` — per metric: Kruskal-Wallis across the 3 groups, plus pairwise (phage vs viral,
+  phageONcell vs viral, phage vs phageONcell) KS, Wilcoxon (raw + Holm-adjusted), Welch t, Cohen's d.
+
+FreeSASA `.rsa` files for the phageONcell set were generated with the FreeSASA Python API
+(2.2.1; NACCESS radii, Lee-Richards, 20 slices, 1.4 A probe, chain A) because the CLI was unavailable.
+This reproduced the existing CLI (2.1.2) `.rsa` values exactly on a test structure.
+File names inside each structure folder carry the same ID as the folder.
 
 ## Metric definitions & differences from reference TAP
 
