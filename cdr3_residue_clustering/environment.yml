@@ -1,0 +1,12 @@
+name: cdr3-residue-clustering
+channels:
+  - conda-forge
+dependencies:
+  - python>=3.9
+  - pandas>=1.1
+  - numpy>=1.19
+  - openpyxl>=3.0
+  - scipy>=1.5
+  # clustering + figure (scripts/02_heatmap_pheatmap.R)
+  - r-base>=4.1
+  - r-pheatmap>=1.0.12

@@ -1,0 +1,16 @@
+{
+  "primary": "nominal P values; no multiple-comparison adjustment",
+  "analysis_delta_decimals": 3,
+  "rounding": "pandas round, ties to even",
+  "wilcoxon": {
+    "alternative": "two-sided",
+    "zero_method": "wilcox",
+    "correction": false,
+    "method": "auto"
+  },
+  "scipy_version": "1.18.1",
+  "numpy_version": "2.6.0",
+  "pandas_version": "2.2.3",
+  "matplotlib_version": "3.11.2",
+  "sensitivity": "BH across 12 genes and unrounded-delta tests are separate; not primary stars"
+}

@@ -1,0 +1,12 @@
+CDR-H3 residue distribution -- provenance check
+============================================================
+rows                 : 272  (expected 272 = sum of lengths 8..24)
+amino acid columns   : 20  order = ACDEFGHIKLMNPQRSTVWY
+row sums             : min=100.000000000  max=100.000000000
+committed combined.csv: (272, 22)  rebuilt: (272, 22)
+committed block order : [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 8, 9]
+                        (string-sorted, not numeric -- cosmetic only)
+same (length, position) set: True
+max abs difference    : 5.000e-09
+VERDICT               : combined.csv is a faithful concatenation of the per-length files
+wrote                 : data/derived/combined_rebuilt.csv

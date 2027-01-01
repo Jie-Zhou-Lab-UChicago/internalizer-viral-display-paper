@@ -16,11 +16,14 @@ Output: results/figures/InternalizingArm_tumor_upregulation_dotsbar.(png|svg)
 Run:   python scripts/make_figures.py        (from repo root)   or:  make
 """
 import os
+import json
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
+import matplotlib
 from matplotlib.patches import Patch
 from scipy import stats
+import scipy
 
 NM = "InternalizingArm"
 RNG = np.random.default_rng(0)
@@ -44,8 +47,14 @@ GTEX_MATCH = {"ACC":"Adrenal Gland","BLCA":"Bladder","BRCA":"Breast","CESC":"Cer
 
 def stars(q): return "****" if q<1e-4 else "***" if q<1e-3 else "**" if q<1e-2 else "*" if q<0.05 else "ns"
 def bh(p):
-    m=len(p); sp=p.sort_values(); q=np.minimum.accumulate((sp.values*m/np.arange(m,0,-1))[::-1])[::-1]
-    return pd.Series(np.clip(q,0,1),index=sp.index)
+    """BH sensitivity analysis, preserving the input gene order."""
+    return pd.Series(stats.false_discovery_control(p.to_numpy(dtype=float), method="bh"), index=p.index)
+
+def nominal_p(delta):
+    """Two-sided Wilcoxon tests on the canonical exported analysis table."""
+    return pd.Series({g: stats.wilcoxon(delta[g].dropna(), alternative="two-sided",
+                                      zero_method="wilcox", correction=False,
+                                      method="auto").pvalue for g in delta})
 
 def main():
     df = pd.read_csv(RAW)
@@ -59,17 +68,38 @@ def main():
             for g in ORDER: delta.loc[c,g] = tum[g].median() - nor[g].median()
     delta.index.name = "Cancer"
     os.makedirs(DERIVED, exist_ok=True)
-    delta.round(3).to_csv(os.path.join(DERIVED, f"{NM}_perCancer_delta.csv"))
+    # Preserve the three-decimal analysis precision of the manuscript source
+    # table. Retain unrounded deltas separately for a labelled sensitivity check.
+    unrounded = delta.copy()
+    unrounded.to_csv(os.path.join(DERIVED, f"{NM}_perCancer_delta_unrounded.csv"), float_format="%.17g")
+    delta = delta.round(3)
+    delta.to_csv(os.path.join(DERIVED, f"{NM}_perCancer_delta.csv"), float_format="%.3f")
     meanD = {g: delta[g].dropna().mean() for g in ORDER}
-    q = bh(pd.Series({g: stats.wilcoxon(delta[g].dropna())[1] for g in ORDER}))
+    p = nominal_p(delta)
+    q = bh(p)
     pd.DataFrame({"gene": ORDER,
                   "class": ["arm" if g in ARMS else "control" if g in CTRL else "effector" for g in ORDER],
-                  "mean_delta": [round(meanD[g],3) for g in ORDER],
+                  "mean_delta": [meanD[g] for g in ORDER],
+                  "sd_delta": [delta[g].std(ddof=1) for g in ORDER],
+                  "n": [delta[g].count() for g in ORDER],
                   "n_up": [int((delta[g].dropna()>0).sum()) for g in ORDER],
-                  "wilcoxon_q_BH": [f"{q[g]:.2e}" for g in ORDER],
-                  "sig": [stars(q[g]) for g in ORDER]}
+                  "wilcoxon_p_nominal": [p[g] for g in ORDER],
+                  "sig": [stars(p[g]) for g in ORDER]}
                  ).sort_values("mean_delta", ascending=False
                  ).to_csv(os.path.join(DERIVED, f"{NM}_stats_summary.csv"), index=False)
+    pd.DataFrame({"gene":ORDER, "nominal_p_3dp":p.reindex(ORDER),
+                  "BH_q_3dp_sensitivity":q.reindex(ORDER),
+                  "nominal_p_unrounded_sensitivity":nominal_p(unrounded).reindex(ORDER)}
+                 ).to_csv(os.path.join(DERIVED, f"{NM}_sensitivity.csv"), index=False)
+    with open(os.path.join(DERIVED, f"{NM}_analysis_policy.json"), "w") as f:
+        json.dump({"primary":"nominal P values; no multiple-comparison adjustment",
+                   "analysis_delta_decimals":3, "rounding":"pandas round, ties to even",
+                   "wilcoxon":{"alternative":"two-sided","zero_method":"wilcox",
+                               "correction":False,"method":"auto"},
+                   "scipy_version":scipy.__version__,"numpy_version":np.__version__,
+                   "pandas_version":pd.__version__,
+                   "matplotlib_version":matplotlib.__version__,
+                   "sensitivity":"BH across 12 genes and unrounded-delta tests are separate; not primary stars"}, f, indent=2)
 
     colmap = {**{g:"#c0392b" for g in ARMS}, **{g:"#e8a33d" for g in CTRL}, **{g:"#5b6b7a" for g in EFF}}
     gs = sorted(ORDER, key=lambda g: meanD[g])
@@ -77,8 +107,9 @@ def main():
     for i,g in enumerate(gs):
         d = delta[g].dropna().values
         ax.barh(i, meanD[g], color=colmap[g], alpha=.85, height=.62, zorder=2, edgecolor="black", linewidth=0.5)
+        ax.errorbar(meanD[g], i, xerr=d.std(ddof=1), fmt="none", ecolor="black", capsize=2, lw=.8, zorder=4)
         ax.scatter(d, RNG.normal(i,0.07,len(d)), s=13, color="black", alpha=.45, zorder=3, linewidths=0)
-        s = stars(q[g])
+        s = stars(p[g])
         ax.text(max(meanD[g], d.max())+0.15, i, s, va="center", fontsize=10,
                 fontweight="bold" if s!="ns" else "normal", color="#111" if s!="ns" else "#999")
     ax.axvline(0, color="k", lw=.8)
@@ -86,14 +117,14 @@ def main():
     for t,g in zip(ax.get_yticklabels(), gs):
         t.set_color(colmap[g] if g in ARMS+CTRL else "#333"); t.set_fontweight("bold" if g in ARMS+CTRL else "normal")
     ax.set_xlabel("Tumor - Normal   delta median log2(TPM+1)   (dot = one cancer type, bar = mean)", fontsize=11)
-    ax.set_title("Tumor selectivity: candidate internalizing arms vs conventional eTPD/uptake receptors",
+    ax.set_title("Tumor–normal expression across 29 cancer types",
                  fontsize=12, fontweight="bold")
     ax.legend(handles=[Patch(facecolor="#c0392b", label="Candidate internalizing arm (CDCP1, MET, EphA2)"),
                        Patch(facecolor="#e8a33d", label="Validated ADC-target control (HER2, EGFR)"),
                        Patch(facecolor="#5b6b7a", label="Conventional eTPD / uptake receptor")],
-              frameon=False, fontsize=9.5, loc="lower right")
-    ax.text(0.5, -0.10, "One-sample Wilcoxon of per-cancer delta vs 0, BH-FDR.  "
-            "**** q<1e-4  *** q<1e-3  ** q<1e-2  * q<0.05",
+              frameon=False, fontsize=9, loc="upper center", bbox_to_anchor=(0.5,-0.10))
+    ax.text(0.5, -0.24, "Two-sided one-sample Wilcoxon vs 0; nominal P (exploratory), n=29. Bars: mean +/- SD.\n"
+            "**** P<1e-4  *** P<1e-3  ** P<1e-2  * P<0.05; ns P>=0.05",
             transform=ax.transAxes, ha="center", fontsize=8, color="#666")
     ax.spines[["top","right"]].set_visible(False); ax.margins(y=0.01)
     plt.tight_layout()

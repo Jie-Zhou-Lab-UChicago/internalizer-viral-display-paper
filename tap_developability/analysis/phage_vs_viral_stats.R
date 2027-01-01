@@ -42,9 +42,11 @@ for (m in names(METRICS)) {
     mutate(bin = cut(value, breaks = brks, include.lowest = TRUE, right = FALSE)) %>%
     group_by(group, bin) %>% summarise(count = n(), .groups = "drop") %>%
     mutate(bin_mid = (as.numeric(sub("\\[([^,]*),.*", "\\1", bin)) +
-                      as.numeric(sub("[^,]*,([^]]*)\\)", "\\1", bin))) / 2) %>%
+                      as.numeric(sub("[^,]*,([^]]*)[])]", "\\1", bin))) / 2) %>%
     select(group, bin_mid, count) %>%
-    pivot_wider(names_from = group, values_from = count, values_fill = 0)
+    pivot_wider(names_from = group, values_from = count, values_fill = 0) %>%
+    arrange(bin_mid) %>%
+    select(bin_mid, Ab_viral, Ab_phage, Ab_phageONcell)
   write.csv(wide, file.path(OUT, paste0(m, "_histogram_bins.csv")), row.names = FALSE)
 
   ## --- statistics: Kruskal-Wallis across groups + pairwise KS / Wilcoxon / Welch t / Cohen's d ---

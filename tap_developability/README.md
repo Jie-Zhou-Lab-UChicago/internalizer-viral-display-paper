@@ -20,7 +20,18 @@ antibodies from three selections (ID prefix in parentheses):
 - `data/VHH_AD3/` — one sub-folder per ID with the A3D `*.csv` + A3D `*input.pdb`. → aggregation
   (see the README inside each folder for the exact expected contents).
 
-## Run
+## Reproduce the manuscript distributions from included scores
+
+From this module directory:
+
+```sh
+Rscript analysis/phage_vs_viral_stats.R
+Rscript analysis/aggregation_phage_vs_viral.R
+```
+
+These commands use `results/analysis.csv` and `results/Aggregation3D_analysis.csv`. Fig. 4e uses total Aggrescan3D score; Fig. 4f uses `psh_15_ww` (Wimley–White); Extended Data Fig. 7a,b use PPC/PNC. Pairwise Wilcoxon tables use Holm adjustment across three comparisons within each metric. These auxiliary tests do not establish independently replicated selection campaigns.
+
+## Full descriptor recomputation (requires external model inputs)
 
 Open R with the working directory set to **this `tap_developability/` folder**, then:
 
@@ -59,7 +70,7 @@ File names inside each structure folder carry the same ID as the folder.
 
 ## Metric definitions & differences from reference TAP
 
-PSH/PPC/PNC: per-residue Kyte-Doolittle hydrophobicity normalized to [1,2] (or formal charge,
+PSH is exported for Wimley–White, Eisenberg–McLachlan and Kyte–Doolittle scales; the manuscript uses Wimley–White (`psh_15_ww`). Hydrophobicities are normalized to [1,2] (or formal charge for PPC/PNC,
 His = +0.1); contribution `H(R1)*H(R2)/r12^2` (or `|Q1||Q2|/r12^2`) over residue pairs with
 closest heavy-atom distance < 7.5 A; salt-bridged charges (N-O <= 3.2 A) neutralized; scored over
 surface-exposed CDR residues (FreeSASA rel. side-chain SASA > 15%). Differences from reference

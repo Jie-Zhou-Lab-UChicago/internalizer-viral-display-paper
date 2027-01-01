@@ -1,0 +1,5 @@
+# Versions used for the saved analysis outputs (Python 3.12).
+numpy==2.6.0
+pandas==2.2.3
+scipy==1.18.1
+matplotlib==3.11.2
